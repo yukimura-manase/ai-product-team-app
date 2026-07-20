@@ -1,0 +1,7 @@
+# SQLite DBファイル（手動バックアップ対象。コミットしない）
+data/app.db
+data/app.db-wal
+data/app.db-shm
+
+# OS
+.DS_Store

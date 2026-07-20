@@ -1,0 +1,68 @@
+// schema.prisma — 個人タスク管理ツール
+// 参照: docs/03_design/DB設計書.md（本ファイルの仕様書）
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"] // better-sqlite3 アダプタ利用のため（技術仕様書 3.2）
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL") // .env 参照（実体: task-manager/data/app.db）
+}
+
+// プロジェクト（要件 7.1 / F-01）
+model Project {
+  id          Int      @id @default(autoincrement())
+  name        String // プロジェクト名（必須。検証は Zod: 1〜100文字）
+  description String? // 説明（任意）
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tasks Task[]
+}
+
+// タスク（要件 7.2 / F-02〜F-05, F-11〜F-13）
+model Task {
+  id          Int       @id @default(autoincrement())
+  title       String // タイトル（必須。検証は Zod: 1〜100文字）
+  status      String    @default("TODO") // TaskStatus: "TODO" | "IN_PROGRESS" | "ON_HOLD" | "DONE"
+  priority    String    @default("MEDIUM") // TaskPriority: "HIGH" | "MEDIUM" | "LOW"
+  dueDate     String? // 期限日 "YYYY-MM-DD"（時刻・TZなし）
+  note        String? // メモ・詳細（プレーンテキスト / F-11）
+  isArchived  Boolean   @default(false) // アーカイブフラグ（F-13）
+  completedAt DateTime? // 完了日時（DONE 遷移時に記録。DONE 以外へ戻したら null）
+  projectId   Int? // 所属プロジェクト（null = 未所属）
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  project Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tags    TaskTag[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([dueDate])
+  @@index([projectId])
+  @@index([isArchived])
+}
+
+// タグ（要件 7.3 / F-10）
+model Tag {
+  id    Int    @id @default(autoincrement())
+  name  String @unique // タグ名（重複不可。検証は Zod: 1〜30文字）
+  color String @default("#6B7280") // 表示色 "#RRGGBB"（既定: グレー）
+
+  tasks TaskTag[]
+}
+
+// タスク⇔タグ 中間テーブル（要件 7.4: タスク N:N タグ）
+model TaskTag {
+  taskId Int
+  tagId  Int
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+  @@index([tagId])
+}
